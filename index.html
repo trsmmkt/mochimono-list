@@ -76,7 +76,8 @@ input[type=text] { flex: 1; font-size: 16px; padding: 12px; border: 1px solid #c
 
 <script>
 const $ = id => document.getElementById(id);
-let GAS_URL = localStorage.getItem('mochimono_gas_url') || '';
+const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbz3yCcpiN-HnxzufqUw7U91oKPv2Nu9gmYdUcVnKLWt2cbhotcqtw4Hd2xBEVJidVxi/exec';
+let GAS_URL = localStorage.getItem('mochimono_gas_url') || DEFAULT_GAS_URL;
 let data = { items: [], sets: []};
 let editingSetId = null;
 let screen = 'home';

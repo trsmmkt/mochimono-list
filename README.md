@@ -14,8 +14,9 @@ GitHub Pages の `index.html` → Google Apps Script（`Code.gs`、ウェブア�
 ## セットアップ（初回のみ）
 
 1. スプレッドシート「持ち物リスト共有」を開く
-https://docs.google.com/spreadsheets/d/1eNT-5DOSG_XHxwyPJG0ouHyAMxuERO8Qb8ZpW8W6kKY/edit
+https://docs.google.com/spreadsheets/d/1WYCpZq-6RuxC9BFHGdkI7p1g_3ValgyNe-MbENeKbr0/edit
 - 妻のアカウントにも「共有」で編集権限を付ける
+- Apps Scriptはデプロイ済み（バージョン1、2026-11-30）。アプリには接続URLが組み込み済みなので、開くだけで使える
 2. そのシートの画面で 拡張機能 → Apps Script を開き、`Code.gs` の内容を貼って保存
 3. 右上 デプロイ → 新しいデプロイ → 種類「ウェブアプリ」
 - 実行ユーザー：自分
