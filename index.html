@@ -15,6 +15,15 @@ header button { border: none; background: rgba(255,255,255,.65); color: #5b4632;
 #backBtn { font-size: 22px;}
 .home-head { display: flex; align-items: center; gap: 10px; margin: 6px 0 6px;}
 .hint { color: #a68b6d; font-size: 13px; font-weight: 600; margin-bottom: 12px;}
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px;}
+.chip { border: 2px solid #ecd9bd; background: #fff; border-radius: 999px; padding: 7px 14px; font-size: 15px; font-weight: 700; color: #7a6753; cursor: pointer;}
+.chip.on { background: #f3d1d8; color: #5b4632; border-color: #e8a0ae;}
+.chip .x { margin-left: 8px; color: #c14b4b; font-weight: 800;}
+.tag-head { font-size: 15px; font-weight: 800; color: #5b4632; background: #f9ecda; border-radius: 8px; padding: 7px 11px; margin: 16px 0 8px;}
+.mini-tags { display: block; width: 100%; font-size: 12px; color: #b07a45; font-weight: 700; margin-top: 2px;}
+.tag-admin { margin-top: 28px; border-top: 2px dashed #ecd9bd; padding-top: 16px;}
+.tag-admin-title { font-weight: 800; margin-bottom: 10px; color: #5b4632; font-size: 17px;}
+.cancel-edit { background: none; border: 2px solid #d8c6a8; color: #7a6753; border-radius: 999px; padding: 8px 16px; font-size: 14px; font-weight: 800; cursor: pointer; margin-bottom: 12px;}
 .home-title { flex: 1; font-size: 21px; font-weight: 800; color: #5b4632;}
 .newbtn { background: #e8a0ae; color: #fff; border: none; border-radius: 999px; padding: 11px 18px; font-size: 16px; font-weight: 800; cursor: pointer; white-space: nowrap; box-shadow: 0 3px 0 rgba(150,110,70,.18);}
 .newbtn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(150,110,70,.18);}
@@ -47,7 +56,7 @@ input[type=text]:focus { outline: none; border-color: #dfa968;}
 .primary:disabled { opacity:.5;}
 .item { display: flex; align-items: center; gap: 12px; background: #fff; border: 2px solid #f0e2cc; border-radius: 16px; padding: 16px; margin-bottom: 10px; font-size: 18px; font-weight: 700; color: #4a4038;}
 .item:has(input:checked) { background: #fbeef1; border-color: #e8a0ae;}
-.item label { flex: 1; display: flex; align-items: center; gap: 12px; cursor: pointer; min-height: 30px;}
+.item label { flex: 1; display: flex; align-items: center; gap: 12px; cursor: pointer; min-height: 30px; flex-wrap: wrap;}
 .item input[type=checkbox] { width: 28px; height: 28px; accent-color: #d97e92; flex-shrink: 0;}
 .del { border: none; background: #f9e3e3; color: #c14b4b; font-size: 14px; font-weight: 800; cursor: pointer; padding: 8px 12px; border-radius: 999px;}
 .danger { background: #fff; border: 2px solid #e5a3a3; color: #c14b4b; border-radius: 999px; padding: 13px 16px; font-size: 16px; font-weight: 800; cursor: pointer; width: 100%; margin-top: 24px;}
@@ -88,11 +97,21 @@ input[type=text]:focus { outline: none; border-color: #dfa968;}
 <!-- B -->
 <section class="screen" id="scr-b">
 <div class="row">
-<input type="text" id="newItem" placeholder="持ち物を入力">
+<input type="text" id="newItem" placeholder="持ち物名を入力">
 <button class="primary" id="addItem">追加</button>
 </div>
-<div class="hint">持ち物を左にスライドすると削除できます</div>
+<div class="chips" id="itemTagChips"></div>
+<button class="cancel-edit" id="cancelEdit" style="display:none">編集をやめる</button>
+<div class="hint">持ち物をタップすると名前とタグを編集できます／左にスライドすると削除できます</div>
 <div id="itemList"></div>
+<div class="tag-admin">
+<div class="tag-admin-title">タグの管理</div>
+<div class="chips" id="tagList"></div>
+<div class="row">
+<input type="text" id="newTag" placeholder="新しいタグ名">
+<button class="primary" id="addTag">タグ追加</button>
+</div>
+</div>
 </section>
 
 <!-- 接続設定 -->
@@ -106,9 +125,11 @@ input[type=text]:focus { outline: none; border-color: #dfa968;}
 const $ = id => document.getElementById(id);
 const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbz3yCcpiN-HnxzufqUw7U91oKPv2Nu9gmYdUcVnKLWt2cbhotcqtw4Hd2xBEVJidVxi/exec';
 let GAS_URL = localStorage.getItem('mochimono_gas_url') || DEFAULT_GAS_URL;
-let data = { items: [], sets: []};
+let data = { items: [], sets: [], tags: []};
 let loaded = false;
 let editingSetId = null;
+let editingItemId = null;
+let selectedTags = [];
 let screen = 'home';
 
 function show(name) {
@@ -149,22 +170,28 @@ function render() {
 const sl = $('setList');
 sl.innerHTML = data.sets.length? '': '<div class="empty">' + (loaded? 'まだ登録がありません': 'リストを読み込んでいます…') + '</div>';
 data.sets.forEach(s => {
-const names = s.itemIds.map(id => (data.items.find(i => i.id === id) || {}).name).filter(Boolean);
+const setItems = s.itemIds.map(id => data.items.find(i => i.id === id)).filter(Boolean);
 const d = document.createElement('div');
 d.className = 'card swipe-content';
 const t = document.createElement('div');
 t.className = 'set-title';
 t.textContent = '【' + s.name + '】の持ち物';
 d.appendChild(t);
-if (names.length) {
+groupItems(setItems).forEach(g => {
+if (g.tag) {
+const h = document.createElement('div');
+h.className = 'mini-tags';
+h.textContent = '#' + g.tag;
+d.appendChild(h);
+}
 const ul = document.createElement('ul');
-names.forEach(n => {
+g.items.forEach(it => {
 const li = document.createElement('li');
-li.textContent = n;
+li.textContent = it.name;
 ul.appendChild(li);
 });
 d.appendChild(ul);
-}
+});
 d.onclick = () => openSet(s);
 sl.appendChild(makeSwipe(d, () => post({ action: 'deleteSet', id: s.id})));
 });
@@ -174,21 +201,95 @@ il.innerHTML = data.items.length? '': '<div class="empty">' + (loaded? 'まだ�
 data.items.forEach(it => {
 const d = document.createElement('div');
 d.className = 'item swipe-content';
-d.innerHTML = '<label>' + esc(it.name) + '</label>';
+const lab = document.createElement('label');
+lab.textContent = it.name;
+if ((it.tags || []).length) {
+const mt = document.createElement('span');
+mt.className = 'mini-tags';
+mt.textContent = it.tags.map(t => '#' + t).join(' ');
+lab.appendChild(mt);
+}
+d.appendChild(lab);
+d.onclick = () => startEditItem(it);
 il.appendChild(makeSwipe(d, () => post({ action: 'deleteItem', id: it.id})));
 });
-// A：チェックボックス
+// B：タグ選択チップ（持ち物フォーム用）
+const tc = $('itemTagChips');
+tc.innerHTML = '';
+(data.tags || []).forEach(t => {
+const c = document.createElement('button');
+c.className = 'chip' + (selectedTags.includes(t)? ' on': '');
+c.textContent = '#' + t;
+c.onclick = () => {
+selectedTags = selectedTags.includes(t)? selectedTags.filter(x => x !== t): [...selectedTags, t];
+render();
+};
+tc.appendChild(c);
+});
+// B：タグ管理一覧
+const tl = $('tagList');
+tl.innerHTML = (data.tags || []).length? '': '<span class="hint">まだタグがありません</span>';
+(data.tags || []).forEach(t => {
+const c = document.createElement('span');
+c.className = 'chip';
+c.textContent = '#' + t;
+const x = document.createElement('span');
+x.className = 'x'; x.textContent = '×';
+x.onclick = () => post({ action: 'deleteTag', name: t});
+c.appendChild(x);
+tl.appendChild(c);
+});
+// A：チェックボックス（タグごとにブロック化、同じ持ち物は全ブロック連動）
 const cl = $('checkList');
 cl.innerHTML = data.items.length? '': '<div class="empty">' + (loaded? '先に右上の「持ち物リストの編集」で候補を入れてください': 'リストを読み込んでいます…') + '</div>';
 const checked = editingSetId
 ? (data.sets.find(s => s.id === editingSetId) || { itemIds: []}).itemIds: [];
-data.items.forEach(it => {
+groupItems(data.items).forEach(g => {
+const h = document.createElement('div');
+h.className = 'tag-head';
+h.textContent = g.tag? '#' + g.tag: 'タグなし';
+cl.appendChild(h);
+g.items.forEach(it => {
 const d = document.createElement('div');
 d.className = 'item';
-d.innerHTML = '<label><input type="checkbox" value="' + it.id + '"' +
-(checked.includes(it.id)? ' checked': '') + '> ' + esc(it.name) + '</label>';
+const lab = document.createElement('label');
+const cb = document.createElement('input');
+cb.type = 'checkbox'; cb.value = it.id;
+cb.checked = checked.includes(it.id);
+cb.onchange = () => {
+document.querySelectorAll('input[type=checkbox][value="' + it.id + '"]').forEach(x => { x.checked = cb.checked;});
+};
+lab.appendChild(cb);
+lab.appendChild(document.createTextNode(' ' + it.name));
+d.appendChild(lab);
 cl.appendChild(d);
 });
+});
+}
+function groupItems(items) {
+const groups = [];
+(data.tags || []).forEach(t => {
+const its = items.filter(it => (it.tags || []).includes(t));
+if (its.length) groups.push({ tag: t, items: its});
+});
+const untagged = items.filter(it => !(it.tags || []).length);
+if (untagged.length) groups.push({ tag: '', items: untagged});
+return groups;
+}
+function startEditItem(it) {
+editingItemId = it.id;
+selectedTags = [...(it.tags || [])];
+$('newItem').value = it.name;
+$('addItem').textContent = '保存';
+$('cancelEdit').style.display = '';
+render();
+}
+function resetItemForm() {
+editingItemId = null;
+selectedTags = [];
+$('newItem').value = '';
+$('addItem').textContent = '追加';
+$('cancelEdit').style.display = 'none';
 }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
@@ -247,14 +348,27 @@ show('home'); load();
 $('addItem').onclick = async () => {
 const v = $('newItem').value.trim();
 if (!v) return;
-$('newItem').value = '';
-await post({ action: 'addItem', name: v});
+if (editingItemId) {
+await post({ action: 'updateItem', id: editingItemId, name: v, tags: selectedTags});
+} else {
+await post({ action: 'addItem', name: v, tags: selectedTags});
+}
+resetItemForm();
+render();
 };
+$('cancelEdit').onclick = () => { resetItemForm(); render();};
+$('addTag').onclick = async () => {
+const v = $('newTag').value.trim();
+if (!v) return;
+$('newTag').value = '';
+await post({ action: 'addTag', name: v});
+};
+$('newTag').addEventListener('keydown', e => { if (e.key === 'Enter') $('addTag').click();});
 $('newItem').addEventListener('keydown', e => { if (e.key === 'Enter') $('addItem').click();});
 $('saveSet').onclick = async () => {
 const name = $('setName').value.trim();
 if (!name) { setStatus('名称を入れてください'); return;}
-const itemIds = [...document.querySelectorAll('#checkList input:checked')].map(c => c.value);
+const itemIds = [...new Set([...document.querySelectorAll('#checkList input:checked')].map(c => c.value))];
 await post({ action: 'saveSet', id: editingSetId, name, itemIds});
 editingSetId = null;
 show('home');
