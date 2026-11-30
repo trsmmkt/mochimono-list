@@ -25,9 +25,9 @@ main { padding: 8px 16px 48px; max-width: 560px; margin: 0 auto;}
 .card { background: #fff; border: 2px solid #ecd9bd; border-radius: 20px; padding: 18px; margin-bottom: 14px; cursor: pointer; box-shadow: 0 2px 8px rgba(180,140,100,.10);}
 .card:nth-child(3n+2) { border-color: #eacdd4;}
 .card:nth-child(3n) { border-color: #c3dccf;}
-.card h2 { font-size: 19px; margin-bottom: 10px; color: #4a4038; background: #f9ecda; border-radius: 10px; padding: 8px 12px;}
-.card:nth-child(3n+2) h2 { background: #f9e6ec;}
-.card:nth-child(3n) h2 { background: #e4f0e9;}
+.card .set-title { font-size: 19px; font-weight: 800; margin-bottom: 10px; color: #4a4038 !important; -webkit-text-fill-color: #4a4038; background: #f9ecda; border-radius: 10px; padding: 10px 12px; line-height: 1.4;}
+.card:nth-child(3n+2) .set-title { background: #f9e6ec;}
+.card:nth-child(3n) .set-title { background: #e4f0e9;}
 .card ul { list-style: none;}
 .card li { padding: 5px 0 5px 12px; color: #4a4038; font-size: 17px; font-weight: 600;}
 .card li::before { content: "✅ ";}
@@ -92,6 +92,7 @@ const $ = id => document.getElementById(id);
 const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbz3yCcpiN-HnxzufqUw7U91oKPv2Nu9gmYdUcVnKLWt2cbhotcqtw4Hd2xBEVJidVxi/exec';
 let GAS_URL = localStorage.getItem('mochimono_gas_url') || DEFAULT_GAS_URL;
 let data = { items: [], sets: []};
+let loaded = false;
 let editingSetId = null;
 let screen = 'home';
 
@@ -111,6 +112,7 @@ if (!GAS_URL) { show('setup'); setStatus('最初に接続設定が必要です')
 try {
 const r = await fetch(GAS_URL);
 data = await r.json();
+loaded = true;
 setStatus('');
 render();
 } catch (e) { setStatus('読み込めませんでした');}
@@ -120,6 +122,7 @@ setStatus('保存中…');
 try {
 const r = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify(body)});
 data = await r.json();
+loaded = true;
 setStatus('');
 } catch (e) { setStatus('保存できませんでした');}
 render();
@@ -128,19 +131,30 @@ render();
 function render() {
 // ホーム：登録済みセット
 const sl = $('setList');
-sl.innerHTML = data.sets.length? '': '<div class="empty">まだ登録がありません</div>';
+sl.innerHTML = data.sets.length? '': '<div class="empty">' + (loaded? 'まだ登録がありません': 'リストを読み込んでいます…') + '</div>';
 data.sets.forEach(s => {
 const names = s.itemIds.map(id => (data.items.find(i => i.id === id) || {}).name).filter(Boolean);
 const d = document.createElement('div');
 d.className = 'card';
-d.innerHTML = '<h2></h2>' +
-(names.length? '<ul>' + names.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>': '');
+const t = document.createElement('div');
+t.className = 'set-title';
+t.textContent = '【' + s.name + 'の持ち物】';
+d.appendChild(t);
+if (names.length) {
+const ul = document.createElement('ul');
+names.forEach(n => {
+const li = document.createElement('li');
+li.textContent = n;
+ul.appendChild(li);
+});
+d.appendChild(ul);
+}
 d.onclick = () => openSet(s);
 sl.appendChild(d);
 });
 // B：候補一覧
 const il = $('itemList');
-il.innerHTML = data.items.length? '': '<div class="empty">まだ候補がありません</div>';
+il.innerHTML = data.items.length? '': '<div class="empty">' + (loaded? 'まだ候補がありません': 'リストを読み込んでいます…') + '</div>';
 data.items.forEach(it => {
 const d = document.createElement('div');
 d.className = 'item';
@@ -153,7 +167,7 @@ il.appendChild(d);
 });
 // A：チェックボックス
 const cl = $('checkList');
-cl.innerHTML = data.items.length? '': '<div class="empty">先に「持ち物候補を追加する」で候補を入れてください</div>';
+cl.innerHTML = data.items.length? '': '<div class="empty">' + (loaded? '先に「持ち物候補を追加する」で候補を入れてください': 'リストを読み込んでいます…') + '</div>';
 const checked = editingSetId
 ? (data.sets.find(s => s.id === editingSetId) || { itemIds: []}).itemIds: [];
 data.items.forEach(it => {
