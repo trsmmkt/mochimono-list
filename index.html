@@ -217,7 +217,7 @@ sl.appendChild(makeSwipe(d, () => post({ action: 'deleteSet', id: s.id})));
 // B：候補一覧
 const il = $('itemList');
 il.innerHTML = data.items.length? '': '<div class="empty">' + (loaded? 'まだ候補がありません': 'リストを読み込んでいます…') + '</div>';
-data.items.forEach(it => {
+sortItems(data.items).forEach(it => {
 const d = document.createElement('div');
 d.className = 'item swipe-content';
 const lab = document.createElement('label');
@@ -285,13 +285,22 @@ cl.appendChild(d);
 });
 });
 }
+function byJaName(a, b) { return a.name.localeCompare(b.name, 'ja');}
+function sortItems(items) {
+const order = t => { const i = (data.tags || []).indexOf(t); return i < 0? 999: i;};
+return [...items].sort((a, b) => {
+const ka = (a.tags || []).length? Math.min(...a.tags.map(order)): 999;
+const kb = (b.tags || []).length? Math.min(...b.tags.map(order)): 999;
+return ka - kb || byJaName(a, b);
+});
+}
 function groupItems(items) {
 const groups = [];
 (data.tags || []).forEach(t => {
-const its = items.filter(it => (it.tags || []).includes(t));
+const its = items.filter(it => (it.tags || []).includes(t)).sort(byJaName);
 if (its.length) groups.push({ tag: t, items: its});
 });
-const untagged = items.filter(it => !(it.tags || []).length);
+const untagged = items.filter(it => !(it.tags || []).length).sort(byJaName);
 if (untagged.length) groups.push({ tag: '', items: untagged});
 return groups;
 }
