@@ -13,7 +13,8 @@ header h1::before { content: "🎒 ";}
 header button { border: none; background: rgba(255,255,255,.65); color: #5b4632; font-size: 22px; cursor: pointer; padding: 4px 12px; border-radius: 999px; font-weight: 800;}
 #editListBtn { font-size: 14px; padding: 9px 14px; white-space: nowrap;}
 #backBtn { font-size: 22px;}
-.home-head { display: flex; align-items: center; gap: 10px; margin: 6px 0 14px;}
+.home-head { display: flex; align-items: center; gap: 10px; margin: 6px 0 6px;}
+.hint { color: #a68b6d; font-size: 13px; font-weight: 600; margin-bottom: 12px;}
 .home-title { flex: 1; font-size: 21px; font-weight: 800; color: #5b4632;}
 .newbtn { background: #e8a0ae; color: #fff; border: none; border-radius: 999px; padding: 11px 18px; font-size: 16px; font-weight: 800; cursor: pointer; white-space: nowrap; box-shadow: 0 3px 0 rgba(150,110,70,.18);}
 .newbtn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(150,110,70,.18);}
@@ -51,6 +52,10 @@ input[type=text]:focus { outline: none; border-color: #dfa968;}
 .del { border: none; background: #f9e3e3; color: #c14b4b; font-size: 14px; font-weight: 800; cursor: pointer; padding: 8px 12px; border-radius: 999px;}
 .danger { background: #fff; border: 2px solid #e5a3a3; color: #c14b4b; border-radius: 999px; padding: 13px 16px; font-size: 16px; font-weight: 800; cursor: pointer; width: 100%; margin-top: 24px;}
 .status { text-align: center; color: #b07a45; font-size: 14px; font-weight: 700; padding: 8px 0; min-height: 32px;}
+.swipe { position: relative; overflow: hidden; border-radius: 20px; margin-bottom: 14px;}
+.swipe .card, .swipe .item { margin-bottom: 0;}
+.swipe-del { position: absolute; top: 0; right: 0; bottom: 0; width: 84px; border: none; background: #e57373; color: #fff; font-size: 16px; font-weight: 800; cursor: pointer;}
+.swipe-content { position: relative; transition: transform .18s ease; touch-action: pan-y; background: #fff;}
 </style>
 </head>
 <body>
@@ -68,6 +73,7 @@ input[type=text]:focus { outline: none; border-color: #dfa968;}
 <div class="home-title">お出かけ・イベント</div>
 <button class="newbtn" id="toA">＋ 新規作成</button>
 </div>
+<div class="hint">カードを左にスライドすると削除できます</div>
 <div id="setList"></div>
 </section>
 
@@ -76,7 +82,7 @@ input[type=text]:focus { outline: none; border-color: #dfa968;}
 <div class="row"><input type="text" id="setName" placeholder="お出かけ・イベント名（例：旅行、息子の遠足）"></div>
 <div id="checkList"></div>
 <button class="primary" id="saveSet" style="width:100%">登録する</button>
-<button class="danger" id="deleteSet" style="display:none">この持ち物を削除</button>
+<button class="danger" id="deleteSet" style="display:none">このお出かけ・イベントを削除</button>
 </section>
 
 <!-- B -->
@@ -85,6 +91,7 @@ input[type=text]:focus { outline: none; border-color: #dfa968;}
 <input type="text" id="newItem" placeholder="持ち物を入力">
 <button class="primary" id="addItem">追加</button>
 </div>
+<div class="hint">持ち物を左にスライドすると削除できます</div>
 <div id="itemList"></div>
 </section>
 
@@ -144,7 +151,7 @@ sl.innerHTML = data.sets.length? '': '<div class="empty">' + (loaded? 'まだ登
 data.sets.forEach(s => {
 const names = s.itemIds.map(id => (data.items.find(i => i.id === id) || {}).name).filter(Boolean);
 const d = document.createElement('div');
-d.className = 'card';
+d.className = 'card swipe-content';
 const t = document.createElement('div');
 t.className = 'set-title';
 t.textContent = '【' + s.name + '】の持ち物';
@@ -159,20 +166,16 @@ ul.appendChild(li);
 d.appendChild(ul);
 }
 d.onclick = () => openSet(s);
-sl.appendChild(d);
+sl.appendChild(makeSwipe(d, () => post({ action: 'deleteSet', id: s.id})));
 });
 // B：候補一覧
 const il = $('itemList');
 il.innerHTML = data.items.length? '': '<div class="empty">' + (loaded? 'まだ候補がありません': 'リストを読み込んでいます…') + '</div>';
 data.items.forEach(it => {
 const d = document.createElement('div');
-d.className = 'item';
+d.className = 'item swipe-content';
 d.innerHTML = '<label>' + esc(it.name) + '</label>';
-const b = document.createElement('button');
-b.className = 'del'; b.textContent = '削除';
-b.onclick = () => post({ action: 'deleteItem', id: it.id});
-d.appendChild(b);
-il.appendChild(d);
+il.appendChild(makeSwipe(d, () => post({ action: 'deleteItem', id: it.id})));
 });
 // A：チェックボックス
 const cl = $('checkList');
@@ -189,9 +192,46 @@ cl.appendChild(d);
 }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
+let openSwipe = null;
+function makeSwipe(content, onDelete) {
+const wrap = document.createElement('div');
+wrap.className = 'swipe';
+const del = document.createElement('button');
+del.className = 'swipe-del'; del.textContent = '削除';
+del.onclick = e => { e.stopPropagation(); onDelete();};
+wrap.appendChild(del);
+wrap.appendChild(content);
+let startX = 0, dx = 0, open = false, dragged = false;
+const setX = x => { content.style.transform = 'translateX(' + x + 'px)';};
+content.addEventListener('touchstart', e => {
+startX = e.touches[0].clientX; dx = open? -84: 0; dragged = false;
+content.style.transition = 'none';
+}, { passive: true});
+content.addEventListener('touchmove', e => {
+let d = e.touches[0].clientX - startX + (open? -84: 0);
+d = Math.max(-84, Math.min(0, d));
+if (Math.abs(e.touches[0].clientX - startX) > 6) dragged = true;
+setX(d);
+}, { passive: true});
+content.addEventListener('touchend', e => {
+content.style.transition = '';
+let cur = parseFloat((content.style.transform || '').replace(/[^0-9.-]/g, '')) || 0;
+open = cur < -40;
+setX(open? -84: 0);
+if (open) { if (openSwipe && openSwipe !== content) { openSwipe.style.transform = 'translateX(0)';} openSwipe = content;}
+else if (openSwipe === content) openSwipe = null;
+if (dragged) { const block = ev => { ev.stopPropagation(); ev.preventDefault(); content.removeEventListener('click', block, true);}; content.addEventListener('click', block, true); setTimeout(() => content.removeEventListener('click', block, true), 50);}
+});
+content.addEventListener('click', e => {
+if (open) { e.stopPropagation(); e.preventDefault(); open = false; setX(0); if (openSwipe === content) openSwipe = null;}
+}, true);
+return wrap;
+}
+
 function openSet(s) {
 editingSetId = s.id;
 $('setName').value = s.name;
+$('deleteSet').textContent = '【' + s.name + '】を削除';
 $('deleteSet').style.display = 'block';
 show('a');
 }
