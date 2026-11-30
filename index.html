@@ -66,7 +66,8 @@ input[type=text]:focus { outline: none; border-color: #dfa968;}
 .item input[type=checkbox] { width: 28px; height: 28px; accent-color: #d97e92; flex-shrink: 0;}
 .del { border: none; background: #f9e3e3; color: #c14b4b; font-size: 14px; font-weight: 800; cursor: pointer; padding: 8px 12px; border-radius: 999px;}
 .danger { background: #fff; border: 2px solid #e5a3a3; color: #c14b4b; border-radius: 999px; padding: 13px 16px; font-size: 16px; font-weight: 800; cursor: pointer; width: 100%; margin-top: 24px;}
-.status { text-align: center; color: #b07a45; font-size: 14px; font-weight: 700; padding: 8px 0; min-height: 32px;}
+.status { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: rgba(74,58,44,.92); color: #fff; font-size: 15px; font-weight: 800; padding: 12px 22px; border-radius: 999px; z-index: 200; box-shadow: 0 4px 14px rgba(90,70,50,.35); white-space: nowrap;}
+.status:empty { display: none;}
 .swipe { position: relative; overflow: hidden; border-radius: 20px; margin-bottom: 14px;}
 .swipe .card, .swipe .item { margin-bottom: 0;}
 .swipe-del { position: absolute; top: 0; right: 0; bottom: 0; width: 84px; border: none; background: #e57373; color: #fff; font-size: 16px; font-weight: 800; cursor: pointer;}
@@ -163,6 +164,7 @@ function setStatus(t) { $('status').textContent = t || '';}
 
 async function load() {
 if (!GAS_URL) { show('setup'); setStatus('最初に接続設定が必要です'); return;}
+if (!loaded) setStatus('読み込み中…');
 try {
 const r = await fetch(GAS_URL);
 data = await r.json();
@@ -172,7 +174,7 @@ render();
 } catch (e) { setStatus('読み込めませんでした');}
 }
 async function post(body) {
-setStatus('保存中…');
+setStatus('更新中です…');
 try {
 const r = await fetch(GAS_URL, { method: 'POST', body: JSON.stringify(body)});
 data = await r.json();
