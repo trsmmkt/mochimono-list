@@ -24,6 +24,12 @@ header button { border: none; background: rgba(255,255,255,.65); color: #5b4632;
 .tag-admin { margin-top: 28px; border-top: 2px dashed #ecd9bd; padding-top: 16px;}
 .tag-admin-title { font-weight: 800; margin-bottom: 10px; color: #5b4632; font-size: 17px;}
 .cancel-edit { background: none; border: 2px solid #d8c6a8; color: #7a6753; border-radius: 999px; padding: 8px 16px; font-size: 14px; font-weight: 800; cursor: pointer; margin-bottom: 12px;}
+.modal-overlay { position: fixed; inset: 0; background: rgba(90,70,50,.45); display: none; align-items: center; justify-content: center; z-index: 100; padding: 16px;}
+.modal-overlay.open { display: flex;}
+.modal { background: #fff; border-radius: 20px; padding: 22px; width: 100%; max-width: 520px; box-shadow: 0 10px 30px rgba(90,70,50,.3);}
+.modal-title { font-size: 19px; font-weight: 800; color: #5b4632; margin-bottom: 16px;}
+.modal-btns { display: flex; gap: 10px; justify-content: flex-end; align-items: center;}
+.modal-btns .cancel-edit { margin-bottom: 0;}
 .home-title { flex: 1; font-size: 21px; font-weight: 800; color: #5b4632;}
 .newbtn { background: #e8a0ae; color: #fff; border: none; border-radius: 999px; padding: 11px 18px; font-size: 16px; font-weight: 800; cursor: pointer; white-space: nowrap; box-shadow: 0 3px 0 rgba(150,110,70,.18);}
 .newbtn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(150,110,70,.18);}
@@ -101,7 +107,6 @@ input[type=text]:focus { outline: none; border-color: #dfa968;}
 <button class="primary" id="addItem">追加</button>
 </div>
 <div class="chips" id="itemTagChips"></div>
-<button class="cancel-edit" id="cancelEdit" style="display:none">編集をやめる</button>
 <div class="hint">持ち物をタップすると名前とタグを編集できます／左にスライドすると削除できます</div>
 <div id="itemList"></div>
 <div class="tag-admin">
@@ -120,6 +125,18 @@ input[type=text]:focus { outline: none; border-color: #dfa968;}
 <button class="primary" id="saveUrl" style="width:100%">保存する</button>
 </section>
 </main>
+
+<div class="modal-overlay" id="itemModal">
+<div class="modal">
+<div class="modal-title">持ち物を編集</div>
+<div class="row"><input type="text" id="modalItemName" placeholder="持ち物名"></div>
+<div class="chips" id="modalTagChips"></div>
+<div class="modal-btns">
+<button class="cancel-edit" id="modalCancel">キャンセル</button>
+<button class="primary" id="modalSave">保存</button>
+</div>
+</div>
+</div>
 
 <script>
 const $ = id => document.getElementById(id);
@@ -276,20 +293,35 @@ const untagged = items.filter(it => !(it.tags || []).length);
 if (untagged.length) groups.push({ tag: '', items: untagged});
 return groups;
 }
+let modalTags = [];
 function startEditItem(it) {
 editingItemId = it.id;
-selectedTags = [...(it.tags || [])];
-$('newItem').value = it.name;
-$('addItem').textContent = '保存';
-$('cancelEdit').style.display = '';
-render();
+modalTags = [...(it.tags || [])];
+$('modalItemName').value = it.name;
+renderModalChips();
+$('itemModal').classList.add('open');
+}
+function renderModalChips() {
+const mc = $('modalTagChips');
+mc.innerHTML = '';
+(data.tags || []).forEach(t => {
+const c = document.createElement('button');
+c.className = 'chip' + (modalTags.includes(t)? ' on': '');
+c.textContent = '#' + t;
+c.onclick = () => {
+modalTags = modalTags.includes(t)? modalTags.filter(x => x !== t): [...modalTags, t];
+renderModalChips();
+};
+mc.appendChild(c);
+});
+}
+function closeItemModal() {
+$('itemModal').classList.remove('open');
+editingItemId = null;
 }
 function resetItemForm() {
-editingItemId = null;
 selectedTags = [];
 $('newItem').value = '';
-$('addItem').textContent = '追加';
-$('cancelEdit').style.display = 'none';
 }
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 
@@ -348,15 +380,19 @@ show('home'); load();
 $('addItem').onclick = async () => {
 const v = $('newItem').value.trim();
 if (!v) return;
-if (editingItemId) {
-await post({ action: 'updateItem', id: editingItemId, name: v, tags: selectedTags});
-} else {
 await post({ action: 'addItem', name: v, tags: selectedTags});
-}
 resetItemForm();
 render();
 };
-$('cancelEdit').onclick = () => { resetItemForm(); render();};
+$('modalSave').onclick = async () => {
+const v = $('modalItemName').value.trim();
+if (!v || !editingItemId) return;
+await post({ action: 'updateItem', id: editingItemId, name: v, tags: modalTags});
+closeItemModal();
+render();
+};
+$('modalCancel').onclick = () => closeItemModal();
+$('itemModal').addEventListener('click', e => { if (e.target === $('itemModal')) closeItemModal();});
 $('addTag').onclick = async () => {
 const v = $('newTag').value.trim();
 if (!v) return;
